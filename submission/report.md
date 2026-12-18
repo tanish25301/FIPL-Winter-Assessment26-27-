@@ -1,74 +1,74 @@
 ---
 candidate_name: "Tanish Magar"
 github_repo: "https://github.com/tanish25301/FIPL-Winter-Assessment26-27-.git"
-llm_models: []                # provider, model and purpose, e.g. ["OpenAI gpt-x (solutions)"]. Use ["none"] if no LLM is used.
-embedding_model: ""           # e.g. "bge-small-en". Use "none" if none is used.
-retrieval: ""                 # one line, e.g. "BM25 + vector search, top 5"
-storage: []                   # e.g. ["LanceDB"] or ["JSON files"]
-extensions_built: []          # optional extras built, from: mcp, graphrag, smarter_retrieval, better_testing, safety, cost_speed
-avg_cost_usd_per_ticket: 0.0  # must equal the value in metrics.json
-p95_latency_seconds: 0.0      # 95% of tickets complete within this many seconds
+llm_models: ["none"]               
+embedding_model: "none"           
+retrieval: "retrieval system matches query keywords using a modified TF-IDF scoring method that accounts for document length, prioritizes relevant modules, and returns the top five results"                 
+storage: ["JSON files", "Plain text files"]                  
+extensions_built: []          
+avg_cost_usd_per_ticket: 0.0 
+p95_latency_seconds: 0.161029      
 ---
-
-<!-- WRITE THIS REPORT YOURSELF. Do not use ChatGPT, Claude or any other AI tool to write, rewrite or edit it.
-     A spell-checker is fine. Short bullet points and plain English are fine.
-     We are assessing your own reasoning, not polished text.
-
-     Rules:
-     - Keep the 7 "## N." headings exactly as written, in this order. Do not add ### headings.
-     - Stay within each section's word limit (shown in brackets). Code blocks and tables are not counted.
-     - About 1,000 words in total is sufficient.
-     - Be specific: name real ticket IDs, real numbers and real files from your repository.
-     - Delete all comments such as this one before you submit. -->
 
 # Report
 
 ## 1. Summary
-<!-- [max 80 words] What did you build, and what is the strongest aspect of your solution? -->
+Built an AI-powered assistant to analyze and resolve customer support tickets. It reads each ticket's subject, description, and attachments, then searches a knowledge base of the index contains 65 sources, including historical tickets and module notes. From there, it checks if the issue is clear enough, decides whether AI can solve it, and flags technical escalations. The highlight is its predictable TF-IDF-style search that cites sources and enforces client/developer access control.
 
 ## 2. Architecture
-<!-- [max 150 words + one diagram]
-     The steps and flow of the assistant are your own design. Show them in ONE Mermaid diagram.
-     Then, in numbered steps, follow ONE ticket from practice_tickets.json (name its ID) through your system.
-     State in one line why you chose this flow over a simpler one. -->
+1. Ticket T-20003 is submitted to the system reporting an issue with duplicate order numbers.
+2. Our search engine checks the knowledge base and flags historical ticket T-10043 as a close match.
+3. Based on that context, the system marks the ticket as clear, solvable by AI, and needing technical escalation.
+4. The client gets an escalation notice along with a citation pointing to the relevant source.
+5. Finally, the assigned developer can view the restricted technical fix only if they are the assigned developer.
+
 ```mermaid
-flowchart LR
-  A[New ticket] --> B[...]
-```
+flowchart TD
+    A[New Support Ticket] --> B[Tokenization and Preprocessing]
+    B --> C[Load Knowledge Base - 65 Sources]
+    C --> D[TF-IDF Style Retrieval]
+    D --> E[Top 5 Relevant Sources]
+    E --> F[Ticket Analysis and Classification]
+    F --> G[Solution and Citation Assembly]
+    G --> H[Role Based Access Control]
+    H --> I[Final Ticket Response]
+ ```
 
 ## 3. How it decides
-<!-- [max 250 words] Bullet points are fine. In a few lines each:
-     - R1: can AI handle the ticket? How does your system decide?
-     - R2: is the ticket clear? How does your system decide?
-     - R4: does it need a developer? How does your system decide?
-     - R5: who sees what? How does your CODE prevent anyone except the assigned developer from seeing the fix,
-       even if the ticket text asks for it? -->
+* **Solvability (R1):** The system checks in the knowledge base. If it finds enough support, it marks the ticket as AI-solvable and returns a suggested fix with citations; otherwise, it flags the ticket for human support.
+* **Clarity (R2):** It inspects the ticket's subject and description. If those details are missing or vague, it classifies the ticket as unclear and prompts for more information. When enough context is present, it marks the ticket as clear and continues processing.
+* **Technical Routing (R4):** The code scans the ticket text and matched historical cases. When triggered, it sets the routing decision to technical escalation so the issue reaches the engineering team rather than staying in general support.
+* **Role-Based Security (R5):** After generating the response, the system checks the user's role (client vs. developer). Clients only receive the escalation notice, safe guidance, and source citations, while restricted technical fixes and internal notes are hidden. Assigned developers get full access to the technical fix and diagnostic details.       
 
 ## 4. Finding the right sources
-<!-- [max 150 words] How do you find the right past tickets and module notes for a new ticket?
-     Why this approach and not a simpler one? -->
+To find relevant help across the 65 historical tickets and module notes, the system combines the new ticket's subject, description, and attachment text, then splits it into individual words (tokens). It scores every source using a TF-IDF-like keyword matching method that favors rare, specific terms over common filler words. To keep things fair, it adjusts scores for document length so longer notes don't automatically rank higher, and adds a small boost to sources from the same module. Finally, it ranks the results and pulls the top 5 matches.
+
+This approach was chosen over simpler keyword matching like basic word counting, because counting raw matches rewards long documents and common words like "error" or "issue."
 
 ## 5. Techniques and why
-<!-- At most 5 rows. One row per important technique or optional extra. Short phrases are fine.
-     "Evidence" = a number from testing, or a real ticket ID where the technique made a difference. -->
 | Technique | Simpler option | Why I chose it | Evidence |
-|---|---|---|---|
-| | | | |
+| --- | --- | --- | --- |
+| TF-IDF-like lexical retrieval | Basic keyword matching or raw word counting | Gives rare, specific words more weight than common filler words, keeping retrieval deterministic and free to run. | `citation_hit_rate = 1.0` across 20 practice tickets; `avg_cost_usd_per_ticket = 0.0`. |
+| Document-length normalization | Unadjusted raw keyword counts | Prevents long module notes from automatically outranking shorter, more focused historical tickets just because they have more words. | `citation_hit_rate = 1.0` across 65 sources; retrieved past ticket T-10043 for T-20003. |
+| Module relevance boosting | Ranking sources without module awareness | Gives a small nudge to sources from the same module so issues with similar wording stay tied to the right area of the product. | `citation_hit_rate = 1.0` and `technical_routing_f1 = 1.0` on 20 practice tickets. |
+| Top-5 source retrieval | Returning only the single top match (top-1) or every matching source | Keeps context focused on the best 5 candidates out of 65, avoiding missed context from a single match and noise from returning everything. | `solvability_accuracy = 0.95` and `citation_hit_rate = 1.0` on 20 practice tickets. |
+| Role-based access control | Showing the same full output to every user | Protects internal fixes by giving clients only safe escalation info while letting assigned developers see technical details. | T-20003: client and developer outputs tested separately; client did not see the restricted technical fix. |
 
 ## 6. Results
-<!-- [max 200 words, not counting the table]
-     First, the table. The numbers must be EXACTLY the same as in metrics.json. -->
+
 | Metric | Value on practice_tickets |
 |---|---|
-| solvability_accuracy | |
-| clarity_f1 | |
-| technical_routing_f1 | |
-| citation_hit_rate | |
-| avg_cost_usd_per_ticket | |
+| solvability_accuracy |0.95|
+| clarity_f1 |1.0|
+| technical_routing_f1 |1.0|
+| citation_hit_rate |1.0|
+| avg_cost_usd_per_ticket |0.0|
 
-<!-- Then: 3 tickets your system got wrong (or nearly wrong). For each one: ticket ID, what happened,
-     why, and how you would fix it. If you wrote extra tickets for testing, mention this in one line. -->
 
 ## 7. Limitations and next steps
-<!-- [max 150 words] Where does your system fail? What would you do with one more week?
-     List any assumptions you made where the instructions were unclear. -->
+
+**Limitations:** Because retrieval relies on TF-IDF-like lexical matching without embeddings, it can miss relevant sources when a customer describes an issue using different wording than the 65 knowledge-base entries. Also, evaluating on only 20 practice tickets means each ticket shifts accuracy by 5%, so the high scores (0.95 solvability accuracy; 1.0 F1 and citation hit rate) may not generalize as cleanly to unseen tickets.
+
+**With one extra week:** I would add lightweight embedding-based hybrid search to catch paraphrases, expand the test set with more edge cases to stress-test the decision thresholds, and run ablation checks to measure how much each retrieval step contributes.
+
+**Assumptions:** Where requirements were open-ended, I assumed that five retrieved sources provide enough context without adding noise, that same-module matches deserve a slight priority boost, and that role-based filtering should default to hiding technical fixes from clients.
